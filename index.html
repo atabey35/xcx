@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>518 km — Yağmur için</title>
+<meta name="description" content="İzmir ile Zonguldak arasında, mesafeyi aşmaya dair." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/": "https://unpkg.com/three@0.160.0/",
+    "three-globe": "https://esm.sh/three-globe@2.31.0?external=three"
+  }
+}
+</script>
+<style>
+  :root{
+    --bg-0:#04060f;
+    --bg-1:#070b1f;
+    --bg-2:#0c1230;
+    --ink:#eef1ff;
+    --ink-soft:#aab2d6;
+    --ink-faint:#6b73a0;
+    --ata:#7fb4ff;     /* İzmir — serin mavi */
+    --yagmur:#ff9ec4;  /* Zonguldak — sıcak pembe */
+    --gold:#ffd9a0;
+    --gold-hot:#ffb86b;
+    --display:"Cormorant Garamond", Georgia, serif;
+    --body:"Manrope", -apple-system, sans-serif;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg-0);
+    color:var(--ink);
+    font-family:var(--body);
+    font-weight:300;
+    line-height:1.6;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+    cursor:default;
+  }
+  ::selection{background:rgba(255,158,196,.3);color:#fff}
+
+  /* ---- fixed cosmic background ---- */
+  #sky{position:fixed;inset:0;z-index:-3;
+    background:
+      radial-gradient(120% 80% at 20% 0%, #121a44 0%, transparent 55%),
+      radial-gradient(120% 90% at 90% 100%, #1a1030 0%, transparent 50%),
+      linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 60%, #03040a 100%);
+  }
+  #stars-canvas{position:fixed;inset:0;z-index:-2;display:block}
+  /* film grain */
+  #grain{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.045;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode:overlay;
+  }
+
+  /* mouse glow */
+  #cursor-glow{position:fixed;width:480px;height:480px;border-radius:50%;
+    z-index:-1;pointer-events:none;transform:translate(-50%,-50%);
+    background:radial-gradient(circle,rgba(127,180,255,.10),transparent 60%);
+    transition:opacity .6s ease;opacity:0;will-change:transform;}
+
+  section{position:relative}
+  .wrap{max-width:980px;margin:0 auto;padding:0 28px}
+
+  /* ---------- INTRO (dönen dünya küresi) ---------- */
+  body.locked{overflow:hidden}
+  #intro{position:fixed;inset:0;z-index:100;
+    background:
+      radial-gradient(120% 100% at 50% 32%, #0e1640 0%, transparent 55%),
+      linear-gradient(180deg,#070b1f,#03040a);
+    transition:opacity 1.1s ease, visibility 1.1s ease}
+  #intro.hide{opacity:0;visibility:hidden;pointer-events:none}
+  #globe-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .intro-close{position:absolute;top:22px;right:24px;z-index:2;
+    width:46px;height:46px;border-radius:50%;cursor:pointer;
+    border:1px solid rgba(238,241,255,.28);background:rgba(238,241,255,.05);
+    color:var(--ink);font-size:18px;line-height:1;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    transition:transform .35s ease, background .35s ease, border-color .35s ease}
+  .intro-close:hover{transform:rotate(90deg) scale(1.08);
+    background:rgba(255,158,196,.16);border-color:var(--yagmur)}
+  .intro-caption{position:absolute;left:0;right:0;bottom:clamp(30px,9vh,78px);
+    text-align:center;z-index:2;display:flex;flex-direction:column;gap:8px;
+    align-items:center;opacity:0;transform:translateY(18px);padding:0 24px;
+    transition:opacity 1.1s ease, transform 1.1s ease;pointer-events:none}
+  .intro-caption.show{opacity:1;transform:none}
+  .intro-caption .ic-over{font-family:var(--display);font-style:italic;
+    font-size:clamp(1.6rem,5vw,2.8rem);line-height:1.1;
+    background:linear-gradient(100deg,var(--ata),#fff 50%,var(--yagmur));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .intro-caption .ic-sub{font-size:.92rem;letter-spacing:.04em;color:var(--ink-soft);font-weight:300}
+  .intro-caption .ic-hint{margin-top:14px;font-size:.7rem;letter-spacing:.34em;
+    text-transform:uppercase;color:var(--ink-faint);animation:beat 2.6s ease-in-out infinite}
+  .globe-label{position:absolute;left:0;top:0;z-index:1;pointer-events:none;
+    font-family:var(--display);font-style:italic;font-weight:500;
+    font-size:clamp(1.05rem,2.6vw,1.7rem);white-space:nowrap;color:#fff;
+    text-shadow:0 2px 16px rgba(0,0,0,.85), 0 0 22px rgba(127,180,255,.4);
+    opacity:0;transition:opacity .5s ease;will-change:transform}
+  .globe-label.izmir{color:#dcebff}
+  .globe-label.zonguldak{color:#ffe1ee}
+
+  /* ---------- HERO ---------- */
+  #hero{min-height:100svh;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:80px 24px}
+  .overline{font-size:.78rem;letter-spacing:.42em;text-transform:uppercase;
+    color:var(--ink-faint);font-weight:500;margin-bottom:30px;
+    opacity:0;animation:rise 1.1s .2s ease forwards}
+  .hero-title{font-family:var(--display);font-weight:500;line-height:1.04;
+    font-size:clamp(2.8rem,9vw,6.4rem);letter-spacing:-.01em}
+  .hero-title .row{display:block;overflow:hidden}
+  .hero-title .row span{display:inline-block;transform:translateY(110%);
+    animation:slideUp 1.2s cubic-bezier(.16,1,.3,1) forwards}
+  .hero-title .r1 span{animation-delay:.35s}
+  .hero-title .r2 span{animation-delay:.5s}
+  .hero-title em{font-style:italic;
+    background:linear-gradient(100deg,var(--ata),#fff 45%,var(--yagmur));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+
+  .city-tags{display:flex;gap:clamp(20px,8vw,90px);align-items:center;
+    margin:46px 0 38px;opacity:0;animation:rise 1.2s 1s ease forwards}
+  .city{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .city .dot{width:14px;height:14px;border-radius:50%;position:relative}
+  .city .dot::after{content:"";position:absolute;inset:-10px;border-radius:50%;
+    animation:pulse 3.2s ease-in-out infinite}
+  .city.ata .dot{background:var(--ata);box-shadow:0 0 22px 4px var(--ata)}
+  .city.ata .dot::after{box-shadow:0 0 0 0 var(--ata)}
+  .city.yagmur .dot{background:var(--yagmur);box-shadow:0 0 22px 4px var(--yagmur)}
+  .city.yagmur .dot::after{box-shadow:0 0 0 0 var(--yagmur);animation-delay:1.6s}
+  .city .name{font-family:var(--display);font-size:1.5rem;font-style:italic}
+  .city .place{font-size:.72rem;letter-spacing:.3em;text-transform:uppercase;color:var(--ink-faint)}
+  .tilde{font-family:var(--display);font-size:2rem;color:var(--ink-faint);font-style:italic}
+
+  .distance{opacity:0;animation:rise 1.2s 1.3s ease forwards}
+  .distance .num{font-family:var(--display);font-size:clamp(3.4rem,12vw,7rem);
+    font-weight:500;line-height:1;
+    background:linear-gradient(180deg,#fff,var(--gold));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .distance .unit{font-size:.8rem;letter-spacing:.4em;text-transform:uppercase;
+    color:var(--ink-soft);margin-top:8px}
+
+  .scroll-hint{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);
+    font-size:.7rem;letter-spacing:.32em;text-transform:uppercase;color:var(--ink-faint);
+    opacity:0;animation:rise 1.4s 2s ease forwards}
+  .scroll-hint .line{display:block;width:1px;height:42px;margin:14px auto 0;
+    background:linear-gradient(var(--ink-faint),transparent);
+    animation:dropLine 2s ease-in-out infinite}
+
+  /* ---------- JOURNEY (sticky, scroll-drawn line) ---------- */
+  #journey{height:340vh}
+  .journey-sticky{position:sticky;top:0;height:100svh;display:flex;
+    align-items:center;justify-content:center;overflow:hidden}
+  .journey-svg{position:absolute;inset:0;width:100%;height:100%}
+  .journey-path{fill:none;stroke:url(#linegrad);stroke-width:1.6;
+    stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(255,217,160,.5))}
+  .endpoint{}
+  .endpoint circle{filter:drop-shadow(0 0 14px currentColor)}
+  .endpoint text{font-family:var(--body);font-size:13px;letter-spacing:.18em;
+    text-transform:uppercase;fill:var(--ink-soft)}
+  .endpoint .ename{font-family:var(--display);font-size:26px;font-style:italic;
+    letter-spacing:0;fill:var(--ink);text-transform:none}
+  .traveler{fill:#fff;filter:drop-shadow(0 0 12px var(--gold))}
+  .journey-text{position:relative;text-align:center;max-width:640px;padding:0 24px;z-index:2}
+  .journey-text p{font-family:var(--display);font-size:clamp(1.6rem,4.6vw,2.9rem);
+    line-height:1.3;font-weight:500;position:absolute;left:0;right:0;
+    top:50%;transform:translateY(-50%);opacity:0;transition:opacity .6s ease}
+  .journey-text p.on{opacity:1}
+  .journey-text .spacer{visibility:hidden;font-family:var(--display);
+    font-size:clamp(1.6rem,4.6vw,2.9rem);line-height:1.3}
+
+  /* ---------- WHISPER (kelime kelime açılan kısa satırlar) ---------- */
+  #whisper{height:330vh}
+  .whisper-sticky{position:sticky;top:0;height:100svh;display:flex;
+    align-items:center;justify-content:center;overflow:hidden}
+  .whisper-stage{position:relative;width:min(900px,90vw);height:40vh;
+    display:flex;align-items:center;justify-content:center}
+  .line{position:absolute;inset:0;display:flex;flex-wrap:wrap;gap:.28em;
+    align-items:center;justify-content:center;text-align:center;
+    font-family:var(--display);font-weight:500;line-height:1.15;
+    font-size:clamp(2.1rem,7.5vw,4.8rem);pointer-events:none}
+  .line .em{font-style:italic;
+    background:linear-gradient(100deg,var(--ata),#fff 50%,var(--yagmur));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .line .word{display:inline-block;opacity:0;filter:blur(16px);
+    transform:translateY(46px) scale(.92);
+    transition:opacity .8s ease, filter .9s ease,
+      transform .9s cubic-bezier(.16,1,.3,1)}
+  .line.on .word{opacity:1;filter:blur(0);transform:none}
+  .line.on .word:nth-child(1){transition-delay:.04s}
+  .line.on .word:nth-child(2){transition-delay:.13s}
+  .line.on .word:nth-child(3){transition-delay:.22s}
+  .line.on .word:nth-child(4){transition-delay:.31s}
+  .line.on .word:nth-child(5){transition-delay:.40s}
+  .line.on .word:nth-child(6){transition-delay:.49s}
+  /* yumuşak nefes alan ışık halesi */
+  .whisper-halo{position:absolute;width:60vmax;height:60vmax;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,158,196,.10),rgba(127,180,255,.06) 40%,transparent 68%);
+    animation:breathe 7s ease-in-out infinite;pointer-events:none}
+  @keyframes breathe{0%,100%{transform:scale(.85);opacity:.5}50%{transform:scale(1.1);opacity:1}}
+
+  /* ---------- MERGE ---------- */
+  #merge{height:260vh}
+  .merge-sticky{position:sticky;top:0;height:100svh;display:flex;
+    align-items:center;justify-content:center;overflow:hidden}
+  .orb{position:absolute;border-radius:50%;will-change:transform,opacity}
+  .orb.ata{background:radial-gradient(circle,#fff,var(--ata) 45%,transparent 72%)}
+  .orb.yagmur{background:radial-gradient(circle,#fff,var(--yagmur) 45%,transparent 72%)}
+  .burst{position:absolute;width:8px;height:8px;border-radius:50%;
+    background:radial-gradient(circle,#fff,var(--gold) 40%,transparent 70%);
+    opacity:0;will-change:transform,opacity}
+  .merge-caption{position:relative;z-index:3;text-align:center;max-width:680px;padding:0 24px}
+  .merge-caption p{font-family:var(--display);font-weight:500;
+    font-size:clamp(1.8rem,5.5vw,3.4rem);line-height:1.25;opacity:0;
+    transition:opacity .7s ease,transform .7s ease;transform:translateY(20px)}
+  .merge-caption p.on{opacity:1;transform:none}
+  .merge-caption .big{font-style:italic;
+    background:linear-gradient(100deg,var(--gold),#fff,var(--gold-hot));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+
+  /* ---------- FINAL ---------- */
+  #final{min-height:100svh;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:90px 24px;position:relative}
+  #heart-canvas{width:min(560px,86vw);height:min(360px,44vh);display:block;margin-bottom:8px}
+  .final-in{opacity:0;transform:translateY(50px);
+    transition:opacity 1.4s cubic-bezier(.16,1,.3,1),transform 1.4s cubic-bezier(.16,1,.3,1)}
+  .final-in.in{opacity:1;transform:none}
+  .final .names{font-family:var(--display);font-style:italic;
+    font-size:clamp(2.4rem,8vw,5rem);font-weight:500;line-height:1.1;margin-bottom:24px}
+  .final .names .amp{color:var(--gold-hot);font-size:.7em}
+  .final .lead{font-family:var(--display);font-size:clamp(1.4rem,4vw,2.3rem);
+    font-weight:400;line-height:1.35;max-width:620px;margin:0 auto}
+  .signature{margin-top:48px;font-size:.72rem;letter-spacing:.34em;
+    text-transform:uppercase;color:var(--ink-faint)}
+
+  /* ---------- keyframes ---------- */
+  @keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+  @keyframes slideUp{to{transform:translateY(0)}}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 currentColor;opacity:.5}70%{box-shadow:0 0 0 26px transparent;opacity:0}100%{opacity:0}}
+  @keyframes dropLine{0%,100%{transform:scaleY(.4);transform-origin:top;opacity:.4}50%{transform:scaleY(1);opacity:1}}
+  @keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1)}45%{transform:scale(1.18)}}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.001s!important;transition-duration:.2s!important}
+    html{scroll-behavior:auto}
+  }
+  @media (max-width:600px){
+    .city-tags{gap:18px}
+    .card:nth-child(even){text-align:left}
+  }
+</style>
+</head>
+<body>
+  <!-- ================= INTRO (dönen dünya) ================= -->
+  <div id="intro">
+    <canvas id="globe-canvas"></canvas>
+    <button id="intro-close" class="intro-close" aria-label="Kapat ve devam et">✕</button>
+    <div class="globe-label izmir" id="lbl-izmir">İzmir</div>
+    <div class="globe-label zonguldak" id="lbl-zong">Zonguldak</div>
+    <div class="intro-caption" id="intro-caption">
+      <span class="ic-over">İzmir → Zonguldak</span>
+      <span class="ic-sub">aramızda 518 kilometre — ve giderek azalıyor</span>
+      <span class="ic-hint">devam etmek için ✕</span>
+    </div>
+  </div>
+
+  <div id="sky"></div>
+  <canvas id="stars-canvas"></canvas>
+  <div id="cursor-glow"></div>
+  <div id="grain"></div>
+
+  <!-- ================= HERO ================= -->
+  <section id="hero">
+    <p class="overline">İki şehir · Bir gökyüzü</p>
+    <h1 class="hero-title">
+      <span class="row r1"><span>İzmir ile Zonguldak</span></span>
+      <span class="row r2"><span><em>arasında</em></span></span>
+    </h1>
+
+    <div class="city-tags">
+      <div class="city ata">
+        <span class="dot"></span>
+        <span class="name">Ata</span>
+        <span class="place">İzmir</span>
+      </div>
+      <span class="tilde">~</span>
+      <div class="city yagmur">
+        <span class="dot"></span>
+        <span class="name">Yağmur</span>
+        <span class="place">Zonguldak</span>
+      </div>
+    </div>
+
+    <div class="distance">
+      <div class="num"><span id="dist-num">0</span></div>
+      <div class="unit">kilometre · şimdilik</div>
+    </div>
+
+    <div class="scroll-hint">
+      kaydır
+      <span class="line"></span>
+    </div>
+  </section>
+
+  <!-- ================= JOURNEY ================= -->
+  <section id="journey">
+    <div class="journey-sticky">
+      <svg class="journey-svg" id="journey-svg" preserveAspectRatio="none" viewBox="0 0 1000 600">
+        <defs>
+          <linearGradient id="linegrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#7fb4ff"/>
+            <stop offset="50%" stop-color="#ffd9a0"/>
+            <stop offset="100%" stop-color="#ff9ec4"/>
+          </linearGradient>
+        </defs>
+        <path id="route" class="journey-path"
+          d="M 150 430 C 360 250, 480 540, 650 330 S 820 150, 850 180" />
+        <circle id="traveler" class="traveler" r="5" cx="150" cy="430" />
+        <g class="endpoint" style="color:var(--ata)">
+          <circle cx="150" cy="430" r="9" fill="#7fb4ff"/>
+          <text class="ename" x="150" y="478" text-anchor="middle">Ata</text>
+          <text x="150" y="500" text-anchor="middle">İzmir</text>
+        </g>
+        <g class="endpoint" style="color:var(--yagmur)">
+          <circle cx="850" cy="180" r="9" fill="#ff9ec4"/>
+          <text class="ename" x="850" y="138" text-anchor="middle">Yağmur</text>
+          <text x="850" y="160" text-anchor="middle">Zonguldak</text>
+        </g>
+      </svg>
+      <div class="journey-text">
+        <span class="spacer">Aradaki çizgiyi<br>çizmek zaman alıyor.</span>
+        <p data-step="0">Şu an aramızda <em>518 kilometre</em> var.</p>
+        <p data-step="1">Bu çizgiyi çizmek zaman alıyor, biliyorum.</p>
+        <p data-step="2">Ama baksana — her gün biraz daha kısalıyor.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= WHISPER ================= -->
+  <section id="whisper">
+    <div class="whisper-sticky">
+      <div class="whisper-halo"></div>
+      <div class="whisper-stage">
+        <p class="line" data-w="0"><span class="word">Mesafe,</span> <span class="word em">sadece</span> <span class="word em">bir</span> <span class="word em">sayı.</span></p>
+        <p class="line" data-w="1"><span class="word">Acele</span> <span class="word">yok —</span> <span class="word em">seni</span> <span class="word em">tanımak</span> <span class="word em">istiyorum.</span></p>
+        <p class="line" data-w="2"><span class="word">Aynı</span> <span class="word em">gökyüzünün</span> <span class="word">altındayız.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MERGE ================= -->
+  <section id="merge">
+    <div class="merge-sticky">
+      <div class="orb ata" id="orb-ata"></div>
+      <div class="orb yagmur" id="orb-yagmur"></div>
+      <div id="burst-layer"></div>
+      <div class="merge-caption">
+        <p data-mstep="0">İki ayrı şehirde, iki ayrı ışık...</p>
+        <p data-mstep="1" class="big">...ama ikisi de aynı yöne bakıyor.</p>
+        <p data-mstep="2" class="big">Mesafe aşılır.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FINAL ================= -->
+  <section id="final">
+    <canvas id="heart-canvas"></canvas>
+  </section>
+
+<script>
+(function(){
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- intro overlay: kapat (✕) ---------- */
+  const introEl = document.getElementById('intro');
+  const introBtn = document.getElementById('intro-close');
+  if(introEl && introBtn){
+    document.body.classList.add('locked');
+    introBtn.addEventListener('click',()=>{
+      window.scrollTo(0,0);
+      introEl.classList.add('hide');
+      document.body.classList.remove('locked');
+      setTimeout(()=>{ introEl.style.display='none'; },1200);
+    });
+  }
+
+  /* ---------- Starfield ---------- */
+  const cv = document.getElementById('stars-canvas');
+  const ctx = cv.getContext('2d');
+  let W,H,DPR,stars=[],shooting=[];
+  function resize(){
+    DPR = Math.min(window.devicePixelRatio||1, 2);
+    W = cv.width = innerWidth*DPR;
+    H = cv.height = innerHeight*DPR;
+    cv.style.width = innerWidth+'px';
+    cv.style.height = innerHeight+'px';
+    const count = Math.round((innerWidth*innerHeight)/6500);
+    stars = Array.from({length:count},()=>({
+      x:Math.random()*W, y:Math.random()*H,
+      r:(Math.random()*1.4+0.3)*DPR,
+      base:Math.random()*0.6+0.2,
+      tw:Math.random()*Math.PI*2,
+      sp:Math.random()*0.02+0.005,
+      hue:Math.random()<0.12?(Math.random()<0.5?'127,180,255':'255,158,196'):'255,255,255',
+      depth:Math.random()*0.6+0.2
+    }));
+  }
+  let mx=0,my=0,tmx=0,tmy=0;
+  function spawnShoot(){
+    if(reduce) return;
+    const fromLeft = Math.random()<0.5;
+    shooting.push({
+      x: fromLeft? -50 : W+50,
+      y: Math.random()*H*0.5,
+      vx:(fromLeft?1:-1)*(6+Math.random()*4)*DPR,
+      vy:(2+Math.random()*2)*DPR,
+      life:1
+    });
+    setTimeout(spawnShoot, 4000+Math.random()*6000);
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    tmx += (mx-tmx)*0.05; tmy += (my-tmy)*0.05;
+    for(const s of stars){
+      s.tw += s.sp;
+      const a = s.base + Math.sin(s.tw)*0.25;
+      const px = s.x + tmx*s.depth*40*DPR;
+      const py = s.y + tmy*s.depth*40*DPR;
+      ctx.beginPath();
+      ctx.arc(px,py,s.r,0,Math.PI*2);
+      ctx.fillStyle = 'rgba('+s.hue+','+Math.max(0,a)+')';
+      ctx.fill();
+    }
+    for(let i=shooting.length-1;i>=0;i--){
+      const sh=shooting[i];
+      sh.x+=sh.vx; sh.y+=sh.vy; sh.life-=0.012;
+      const len=14;
+      const grad=ctx.createLinearGradient(sh.x,sh.y,sh.x-sh.vx*len,sh.y-sh.vy*len);
+      grad.addColorStop(0,'rgba(255,240,210,'+Math.max(0,sh.life)+')');
+      grad.addColorStop(1,'rgba(255,240,210,0)');
+      ctx.strokeStyle=grad; ctx.lineWidth=1.6*DPR; ctx.beginPath();
+      ctx.moveTo(sh.x,sh.y); ctx.lineTo(sh.x-sh.vx*len,sh.y-sh.vy*len); ctx.stroke();
+      if(sh.life<=0||sh.x<-100||sh.x>W+100) shooting.splice(i,1);
+    }
+    requestAnimationFrame(draw);
+  }
+  addEventListener('resize',resize,{passive:true});
+  resize(); draw();
+  setTimeout(spawnShoot, 2500);
+
+  /* ---------- mouse glow + parallax ---------- */
+  const glow=document.getElementById('cursor-glow');
+  addEventListener('pointermove',e=>{
+    mx=(e.clientX/innerWidth-0.5);
+    my=(e.clientY/innerHeight-0.5);
+    glow.style.opacity=1;
+    glow.style.transform='translate('+e.clientX+'px,'+e.clientY+'px) translate(-50%,-50%)';
+  },{passive:true});
+
+  /* ---------- distance counter ---------- */
+  const TARGET=518;
+  const distEl=document.getElementById('dist-num');
+  let counted=false;
+  function countUp(){
+    if(counted) return; counted=true;
+    const dur=1800, t0=performance.now();
+    function step(t){
+      const p=Math.min((t-t0)/dur,1);
+      const e=1-Math.pow(1-p,3);
+      distEl.textContent=Math.round(e*TARGET);
+      if(p<1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  setTimeout(countUp, 1500);
+
+  /* ---------- scroll progress helper ---------- */
+  function progress(el){
+    const r=el.getBoundingClientRect();
+    const total=el.offsetHeight-innerHeight;
+    if(total<=0) return 0;
+    return Math.min(Math.max(-r.top/total,0),1);
+  }
+
+  /* ---------- journey: draw route by scroll ---------- */
+  const journey=document.getElementById('journey');
+  const route=document.getElementById('route');
+  const traveler=document.getElementById('traveler');
+  const jTexts=[...document.querySelectorAll('.journey-text p')];
+  const L=route.getTotalLength();
+  route.style.strokeDasharray=L;
+  route.style.strokeDashoffset=L;
+
+  /* ---------- whisper lines by scroll ---------- */
+  const whisper=document.getElementById('whisper');
+  const wLines=[...document.querySelectorAll('.line')];
+
+  /* ---------- merge orbs by scroll ---------- */
+  const merge=document.getElementById('merge');
+  const orbA=document.getElementById('orb-ata');
+  const orbY=document.getElementById('orb-yagmur');
+  const mTexts=[...document.querySelectorAll('.merge-caption p')];
+  const burstLayer=document.getElementById('burst-layer');
+  let bursted=false;
+  function makeBurst(){
+    if(bursted||reduce) return; bursted=true;
+    for(let i=0;i<28;i++){
+      const p=document.createElement('span');
+      p.className='burst';
+      burstLayer.appendChild(p);
+      const ang=(Math.PI*2*i)/28 + Math.random()*0.3;
+      const dist=120+Math.random()*220;
+      p.animate([
+        {transform:'translate(-50%,-50%) translate(0,0) scale(1)',opacity:1},
+        {transform:'translate(-50%,-50%) translate('+Math.cos(ang)*dist+'px,'+Math.sin(ang)*dist+'px) scale(0)',opacity:0}
+      ],{duration:900+Math.random()*500,easing:'cubic-bezier(.2,.6,.2,1)',fill:'forwards'});
+      p.style.left='50%'; p.style.top='50%';
+    }
+  }
+
+  function onScroll(){
+    /* whisper */
+    const wp=progress(whisper);
+    const wStep = wp<0.33?0 : wp<0.66?1 : 2;
+    wLines.forEach((l,i)=>l.classList.toggle('on', i===wStep && wp>0.04 && wp<0.98));
+
+    /* journey */
+    const jp=progress(journey);
+    route.style.strokeDashoffset=L*(1-jp);
+    const pt=route.getPointAtLength(L*jp);
+    traveler.setAttribute('cx',pt.x);
+    traveler.setAttribute('cy',pt.y);
+    const jStep = jp<0.34?0 : jp<0.7?1 : 2;
+    jTexts.forEach((p,i)=>p.classList.toggle('on', i===jStep && jp>0.02 && jp<0.99));
+
+    /* merge */
+    const mp=progress(merge);
+    const sz=Math.max(40, 220*(1-mp*0.4));
+    orbA.style.width=orbA.style.height=sz+'px';
+    orbY.style.width=orbY.style.height=sz+'px';
+    const spread=(1-Math.min(mp/0.7,1)); // 1 -> apart, 0 -> centered
+    const off=spread*Math.min(innerWidth*0.32,360);
+    orbA.style.transform='translate(calc(-50% - '+off+'px), -50%)';
+    orbY.style.transform='translate(calc(-50% + '+off+'px), -50%)';
+    orbA.style.left=orbY.style.left='50%';
+    orbA.style.top=orbY.style.top='50%';
+    if(mp>0.7){ makeBurst(); orbA.style.opacity=Math.max(0,1-(mp-0.7)*5); orbY.style.opacity=Math.max(0,1-(mp-0.7)*5);}
+    else { orbA.style.opacity=orbY.style.opacity=1; bursted=false;
+      [...burstLayer.children].forEach(c=>c.remove()); }
+    const mStep = mp<0.4?0 : mp<0.72?1 : 2;
+    mTexts.forEach((p,i)=>p.classList.toggle('on', i===mStep && mp>0.02));
+  }
+  addEventListener('scroll',onScroll,{passive:true});
+  addEventListener('resize',onScroll,{passive:true});
+  onScroll();
+
+  /* ---------- heart particle formation (final) ---------- */
+  const heart=(function(){
+    const c=document.getElementById('heart-canvas');
+    const hctx=c.getContext('2d');
+    let w,h,dpr,parts=[],raf,started=false,t0=0;
+    function build(){
+      dpr=Math.min(devicePixelRatio||1,2);
+      w=c.width=c.clientWidth*dpr; h=c.height=c.clientHeight*dpr;
+      const n=Math.round(Math.min(420,(c.clientWidth*c.clientHeight)/230));
+      const scale=Math.min(w,h)/32, cx=w/2, cy=h/2;
+      parts=[];
+      for(let i=0;i<n;i++){
+        const t=Math.random()*Math.PI*2, rr=Math.sqrt(Math.random());
+        const hx=16*Math.pow(Math.sin(t),3);
+        const hy=-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t));
+        parts.push({
+          sx:Math.random()*w, sy:Math.random()*h,
+          tx:cx+hx*scale*rr, ty:cy+hy*scale*rr - h*0.04,
+          r:(Math.random()*1.7+0.7)*dpr,
+          col:Math.random()<0.55?'255,158,196':(Math.random()<0.6?'255,217,160':'127,180,255'),
+          ph:Math.random()*Math.PI*2, sp:Math.random()*0.045+0.012
+        });
+      }
+    }
+    function frame(t){
+      if(!t0) t0=t;
+      const p=reduce?1:Math.min((t-t0)/2400,1);
+      const e=1-Math.pow(1-p,3);
+      hctx.clearRect(0,0,w,h);
+      hctx.globalCompositeOperation='lighter';
+      for(const pt of parts){
+        pt.ph+=pt.sp;
+        const tw=0.55+Math.sin(pt.ph)*0.45;
+        const x=pt.sx+(pt.tx-pt.sx)*e;
+        const y=pt.sy+(pt.ty-pt.sy)*e;
+        const jit=p>=1?Math.sin(pt.ph)*1.3*dpr:0;
+        hctx.beginPath();
+        hctx.arc(x+jit,y,pt.r*(p>=1?tw+0.55:1),0,Math.PI*2);
+        hctx.fillStyle='rgba('+pt.col+','+(0.45+0.55*tw)+')';
+        hctx.fill();
+      }
+      hctx.globalCompositeOperation='source-over';
+      raf=requestAnimationFrame(frame);
+    }
+    build();
+    addEventListener('resize',()=>{cancelAnimationFrame(raf);build();if(started){t0=0;raf=requestAnimationFrame(frame);}},{passive:true});
+    return {start(){ if(started)return; started=true; t0=0; raf=requestAnimationFrame(frame);} };
+  })();
+
+  /* ---------- heart başlat (final görünürse) ---------- */
+  const io=new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{
+      if(e.isIntersecting){ heart.start(); io.unobserve(e.target); }
+    });
+  },{threshold:0.2});
+  const finalEl=document.getElementById('final');
+  if(finalEl) io.observe(finalEl);
+})();
+</script>
+
+<!-- ===== 3B dünya küresi (intro) ===== -->
+<script type="module">
+(async () => {
+  try{
+    const THREE = await import('three');
+    const ThreeGlobe = (await import('three-globe')).default;
+
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const canvas  = document.getElementById('globe-canvas');
+    const caption = document.getElementById('intro-caption');
+    if(!canvas) return;
+
+    const IZMIR = { lat:38.4237, lng:27.1428, rgb:'127,180,255' };
+    const ZONG  = { lat:41.4513, lng:31.7987, rgb:'255,158,196' };
+    const CENTER= { lat:(IZMIR.lat+ZONG.lat)/2, lng:(IZMIR.lng+ZONG.lng)/2 };
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+
+    const scene  = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 3000);
+    camera.position.set(0,0,620);
+    function resize(){
+      renderer.setSize(innerWidth, innerHeight, false);
+      camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+    }
+    resize(); addEventListener('resize', resize, { passive:true });
+
+    scene.add(new THREE.AmbientLight(0xbfd0ff, 1.05));
+    const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(0.4,0.5,1); scene.add(key);
+    const rim = new THREE.DirectionalLight(0xff9ec4, 0.5); rim.position.set(-1,-0.3,0.4); scene.add(rim);
+
+    const Globe = new ThreeGlobe()
+      .globeImageUrl('//unpkg.com/three-globe/example/img/earth-night.jpg')
+      .showAtmosphere(true).atmosphereColor('#9ec3ff').atmosphereAltitude(0.3)
+      .pointsData([
+        { lat:IZMIR.lat, lng:IZMIR.lng, c:'#cfe6ff' },
+        { lat:ZONG.lat,  lng:ZONG.lng,  c:'#ffd2e6' }
+      ])
+        .pointColor('c').pointAltitude(0.025).pointRadius(0.42).pointResolution(32)
+      .ringsData([IZMIR, ZONG])
+        .ringColor(d => (t => `rgba(${d.rgb},${1 - t})`))
+        .ringMaxRadius(3.8).ringPropagationSpeed(1.7).ringRepeatPeriod(1150)
+      .arcsData([{ startLat:IZMIR.lat, startLng:IZMIR.lng, endLat:ZONG.lat, endLng:ZONG.lng }])
+        .arcColor(() => ['#7fb4ff', '#ffd9a0', '#ff9ec4']).arcAltitude(0.32).arcStroke(0.95)
+        .arcDashLength(0.45).arcDashGap(0.16).arcDashInitialGap(1).arcDashAnimateTime(2000);
+    scene.add(Globe);
+
+    // Türkiye'yi kameraya çevirecek hedef yönelim
+    const c = Globe.getCoords(CENTER.lat, CENTER.lng, 0);
+    const targetQuat = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(c.x, c.y, c.z).normalize(), new THREE.Vector3(0,0,1)
+    );
+
+    let running = true;
+    const btn = document.getElementById('intro-close');
+    if(btn) btn.addEventListener('click', () => { running = false; });
+
+    const lblIz = document.getElementById('lbl-izmir');
+    const lblZo = document.getElementById('lbl-zong');
+    const tmpV = new THREE.Vector3();
+
+    let t0 = null, settleQuat = null, settled = false;
+    const SPIN = 2600, SETTLE = 2600;
+    const ease = t => 1 - Math.pow(1 - t, 3);
+
+    function placeLabel(lat, lng, el, offY){
+      if(!el) return;
+      const lc = Globe.getCoords(lat, lng, 0.02);
+      tmpV.set(lc.x, lc.y, lc.z).applyQuaternion(Globe.quaternion);
+      const front = tmpV.z;                 // dünyanın ön yüzünde mi?
+      tmpV.project(camera);
+      const x = (tmpV.x * 0.5 + 0.5) * innerWidth;
+      const y = (-tmpV.y * 0.5 + 0.5) * innerHeight;
+      el.style.transform = `translate(-50%,-50%) translate(${x}px, ${y + offY}px)`;
+      el.style.opacity = (settled && front > 0.2) ? '1' : '0';
+    }
+
+    function loop(ts){
+      if(!running){ renderer.dispose(); return; }
+      if(t0 === null) t0 = ts;
+      const t = ts - t0;
+      if(reduce){
+        Globe.quaternion.copy(targetQuat); camera.position.z = 175;
+        if(!settled){ settled = true; caption && caption.classList.add('show'); }
+      } else if(t < SPIN){
+        Globe.rotation.y += 0.012;
+        camera.position.z = 620 - (620 - 330) * ease(t / SPIN);
+      } else {
+        if(!settleQuat) settleQuat = Globe.quaternion.clone();
+        const p = Math.min((t - SPIN) / SETTLE, 1);
+        Globe.quaternion.copy(settleQuat).slerp(targetQuat, ease(p));
+        camera.position.z = 330 - (330 - 165) * ease(p);
+        if(p >= 1 && !settled){ settled = true; caption && caption.classList.add('show'); }
+      }
+      placeLabel(IZMIR.lat, IZMIR.lng, lblIz, 32);
+      placeLabel(ZONG.lat, ZONG.lng, lblZo, -34);
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  } catch(err){
+    // Küre yüklenemezse intro yine de ✕ ile kapanır; sadece bir uyarı bırak.
+    console.warn('Dünya küresi yüklenemedi:', err);
+    const cap = document.getElementById('intro-caption');
+    if(cap) cap.classList.add('show');
+  }
+})();
+</script>
+</body>
+</html>
